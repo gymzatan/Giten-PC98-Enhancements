@@ -184,14 +184,17 @@ def bare(desc):
     return [['T'] if d[0] == 'T' else d for d in desc]
 
 
-def older_records(old_blobs, target, settled):
+def older_records(old_blobs, target, settled, source):
     """{(chunk, rid, cond): [step, ...]}: for each record of a script that an earlier release left different both
     from `target` (this build's output of the file) and from `settled` (the state this plan's own edits start from),
     the record recipe from that old record to the target's (record_plan), one per distinct old record. Earlier
     releases changed instructions only, so every text part is copied from the player's disk; a step that would carry
-    text, or a release that added, removed or reordered records, raises."""
+    text, or a release that added, removed or reordered records, raises. A record the earlier release left as the
+    input has it (`source`, the translation's file) may carry text: that step is the edit this build makes on an
+    unpatched disk, and it is checked against the same text."""
     t_chunks, t_counts = script(target)
     s_chunks = script(settled)[0] if settled is not None else None
+    i_chunks = script(source)[0]
     out = {}
     for blob in old_blobs:
         o_chunks, o_counts = script(blob)
@@ -203,11 +206,13 @@ def older_records(old_blobs, target, settled):
             if len(olds) != len(old) or len(news) != len(new) or set(olds) != set(news):
                 raise ValueError(f'chunk {ci}: an earlier release added, removed or duplicated a record')
             sets = {(r.rid, r.cond): r.payload for r in s_chunks[ci]} if s_chunks else {}
+            inputs = {(r.rid, r.cond): r.payload for r in i_chunks[ci]}
             for key, payload in news.items():
                 if olds[key] == payload or olds[key] == sets.get(key):
                     continue
                 step = record_plan(olds[key], payload)
-                if any(d[0] == 'T' and len(d) > 1 for d in step['before'] + step['after']):
+                carries = any(d[0] == 'T' and len(d) > 1 for d in step['before'] + step['after'])
+                if carries and olds[key] != inputs.get(key):
                     raise ValueError(f'chunk {ci}, record {key[0]:02X}: an earlier release changed its text')
                 steps = out.setdefault((ci,) + key, [])
                 if step not in steps:
@@ -217,7 +222,7 @@ def older_records(old_blobs, target, settled):
 
 def compile_plan(original, fixed, rebalanced, kind, exe_forms, older=None, normalized=None):
     """The checked edits that make this build's `kind` output from a translation's input. `older` =
-    {file: [[chunk, rid, cond, steps], ...]} (tools/redux_older.json en.records): each record an earlier release left
+    {file: [[chunk, rid, cond, steps], ...]} (tools/redux_older.json, the translation's records): each record an earlier release left
     in another form gets the recipes from those forms ('older' on its edit), so such a disk is updated in place.
     `normalized`: the build's normalized input ({file: bytes}), for the input's records that do not parse
     (file_plan)."""

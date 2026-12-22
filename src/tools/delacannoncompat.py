@@ -29,11 +29,12 @@ starts elsewhere (the jump lands inside its text or a name print):
            as many newlines of the span).
 A Japanese target inside a line has no place in a translation that orders the words otherwise; such a branch is
 listed (`unmatched`) and left as the translation has it.
-Last, the records a list command (298) runs for its header and each item:
+Last, the records a list command (298) runs for its header and each item, with the records those call:
   formatter every 1F57 the translation added there becomes two spaces. The list runs such a record until it returns,
            and a 1F57 returns from it (-3) - inside the captured text the record hands the list - so the list is
-           drawn from half a record: delacannon's Spanish load list (MS00AF 27) breaks the CONTINUE menu, and the
-           shop and debug lists break alike. The spaces keep the text at its Japanese length.
+           drawn from half a record: delacannon's Spanish load list (MS00AF 27) breaks the CONTINUE menu, the shop
+           and debug lists break alike, and a padded customer name (MS00Bn 03, called for each line of a bar's
+           "talk to whom") drops that line. The spaces keep the text at its Japanese length.
 """
 import hashlib
 import json
@@ -210,10 +211,8 @@ def target_edits(name, jp_blob, blob):
     return edits, unmatched
 
 
-def formatters(jp_files):
-    """{(file name, record id)} of every record a list command 298 of the Japanese game runs (signature
-    bbVVVVbbVVVVV: the bb after the four V name it, MS00ff and the record)."""
-    out = set()
+def _commands(jp_files):
+    """(file name, record id, payload, token) of every command of the Japanese game's MS scripts."""
     for name, blob in jp_files.items():
         if not (name.startswith("MS") and name.endswith(".BIN")):
             continue
@@ -224,10 +223,41 @@ def formatters(jp_files):
                 except ddsvm.ParseError:
                     continue
                 for t in toks:
-                    if t.kind == "cmd" and t.code == 0x298:
-                        rd = ddsvm._Reader(r.payload, t.start + 2)
-                        rd.run("bbVVVV")
-                        out.add((f"MS00{r.payload[rd.p]:02X}.BIN", r.payload[rd.p + 1]))
+                    if t.kind == "cmd":
+                        yield name, r.rid, r.payload, t
+
+
+def list_records(jp_files):
+    """{(file name, record id)} of every record a list command 298 of the Japanese game runs: the one it names
+    (signature bbVVVVbbVVVVV: the bb after the four V, MS00ff and the record), and every record that one calls
+    (00D) or jumps to (00C). File 7F is a slot: the list's own file fills it (270: each bar's entry in MS0040
+    sets it to that bar's MS00Bn, whose record 03 prints the customers' names)."""
+    calls, slot, todo = {}, {}, []
+    for name, rid, payload, t in _commands(jp_files):
+        if t.code in (0x00C, 0x00D):
+            calls.setdefault((name, rid), []).append((payload[t.start + 1], payload[t.start + 2]))
+        elif t.code in (0x270, 0x298):
+            rd = ddsvm._Reader(payload, t.start + 2)
+            if t.code == 0x270:
+                if rd.value() == 0x7F:
+                    slot.setdefault(name, set()).add(rd.value())
+            else:
+                rd.run("bbVVVV")
+                todo.append((name, f"MS00{payload[rd.p]:02X}.BIN", payload[rd.p + 1]))
+    out, seen = set(), set()
+    while todo:
+        owner, name, rid = todo.pop()
+        if (owner, name, rid) in seen:
+            continue
+        seen.add((owner, name, rid))
+        out.add((name, rid))
+        for f, record in calls.get((name, rid), []):
+            if f != 0x7F:
+                todo.append((owner, f"MS00{f:02X}.BIN", record))
+                continue
+            if None in slot.get(owner, {None}):
+                raise SystemExit(f"{owner}: a list's record calls file 7F and the file does not set it")
+            todo.extend((owner, f"MS{v:04X}.BIN", record) for v in slot[owner])
     return out
 
 
@@ -259,7 +289,7 @@ def apply_spans(blob, edits):
 def normalize(jp_files, files, entry):
     """The translation's files with the repairs and span edits made (entry: one language of the JSON)."""
     sizes = dict_sizes(files)
-    lists = formatters(jp_files)
+    lists = list_records(jp_files)
     out, count = {}, 0
     for name, blob in files.items():
         jp = jp_files.get(name)
@@ -292,7 +322,7 @@ def dict_sizes(files):
 
 def main(argv):
     jp_files = {p.name: p.read_bytes() for p in (WORK / "files" / "DDS98").iterdir() if p.is_file()}
-    lists = formatters(jp_files)
+    lists = list_records(jp_files)
     out = {"source": SOURCE}
     for lang, path in zip(("en", "es"), argv):
         path = Path(path)

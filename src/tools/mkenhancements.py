@@ -98,10 +98,10 @@ def language_runs(key):
 
 def translation_plans(kind):
     """[{key, name, lang, plan}] of the page: each translation's checked edits (enhancement_plan.compile_plan) from
-    its own reference files to this build's output of it. Only Sneikkimies' English translation has had earlier
-    releases (tools/redux_older.json)."""
+    its own reference files to this build's output of it, with the ways from what earlier releases left
+    (tools/redux_older.json)."""
     import enhancement_plan, moonfast, redux_translations, reduxolder
-    older = reduxolder.load(kind)
+    older = reduxolder.load(kind)["translations"]
     out = []
     for key, t in redux_translations.TRANSLATIONS.items():
         source, fixed, rebalanced = (load_files(t["stage"] / d) for d in ("source", "fixed", "rebalance"))
@@ -110,14 +110,11 @@ def translation_plans(kind):
         for label, data in (('fixed', fixed), ('rebalance', rebalanced)):
             exe_forms[label] = list(dict.fromkeys(exe_forms[label] +
                 forms('DDS98.EXE', moonfast.released_exe(data['DDS98.EXE']))))
-        records = None
-        if key == "sneikkimies":
-            # the English program states earlier releases left (whole file, written over like this build's); their
-            # scripts get record recipes from each old form (enhancement_plan.compile_plan older)
-            for label in ('fixed', 'rebalance'):
-                exe_forms[label] = list(dict.fromkeys(exe_forms[label] + older['en']['exe'][label]))
-            records = older['en']['records']
-        plan = enhancement_plan.compile_plan(source, fixed, rebalanced, kind, exe_forms, older=records,
+        # the program states earlier releases left (whole file, written over like this build's); their scripts get
+        # record recipes from each old form (enhancement_plan.compile_plan older)
+        for label in ('fixed', 'rebalance'):
+            exe_forms[label] = list(dict.fromkeys(exe_forms[label] + older[key]['exe'][label]))
+        plan = enhancement_plan.compile_plan(source, fixed, rebalanced, kind, exe_forms, older=older[key]['records'],
                                              normalized=load_files(t["stage"] / "normalized"))
         out.append({"key": key, "name": t["name"], "lang": t["lang"], "plan": plan})
     hashes = [h for t in out for forms_ in t["plan"]["exe"].values() for h in forms_]
