@@ -116,7 +116,7 @@ A disk patched by an earlier Redux release, from the first one (8 October 2026) 
 - **Windows Artwork and Controls:** earlier releases installed the same files as this one, so there is nothing to update.
 - **With Controls installed:** remove them on `Apply Controls.html` first, update, then install them again.
 
-The pages accept exactly the file states the earlier releases produced, on the Japanese game and on Sneikkimies' English translation. English text is kept from your disk, as in a first installation. (delacannon's translation is new in this release.)
+The pages accept exactly the file states the earlier releases produced, on the Japanese game and on the three translations. The text on your disk is kept, as in a first installation.
 
 ## Japanese and translated HDI compatibility
 
@@ -140,7 +140,7 @@ delacannon's patcher keeps every script record at its Japanese byte length and p
 - **311 commands (English) and 320 (Spanish) in 48 script files**, restored byte for byte from the Japanese game.
 - **Eleven English and twelve Spanish lines** where the damage reached a name print or the text itself: the cut-off name prints are completed, a stray Japanese conjunction and two leftover Japanese characters become padding, and a status line holding only a name gets its newline back.
 - **Four English and two Spanish jumps** that land at the start of a line: they now jump to the translation's own start of that line, instead of into the middle of a name. One English jump (`MS000E`) lands in the middle of a line whose word order the translation changed; it is left as the translation has it.
-- **Lists:** the wait command the translation pads with ends a list's line early, so a list built from such a line is drawn from half of it. In the Spanish game this breaks **Continue**: the save list is drawn over the screen and no save can be loaded. In the 21 English and 19 Spanish records that build a list (the save and load lists, a bar's drink menu, the debug menus), Fixes turns those waits into spaces, which keeps each line at its Japanese width.
+- **Lists:** the wait command the translation pads with ends a list's line early, so a list built from such a line is drawn from half of it. In the Spanish game this breaks **Continue**: the save list is drawn over the screen and no save can be loaded. In a bar it breaks **Talk**: customers go missing from the list, and the game returns to the map with the list still on screen. In the 30 English and 28 Spanish records that build a list or print one of its names (the save and load lists, a bar's drink menu and customer names, the debug menus), Fixes turns those waits into spaces, which keeps each line at its Japanese width.
 - **Core Shield's description,** which the translation left as Japanese text followed by "Negates certain penalties.", is written in full in the translation's language with the Fixes moon timer.
 
 The translation's own word choices, untranslated passages and the waits it puts at the end of battle messages are kept as they are.
